@@ -191,6 +191,16 @@ describe('browser.act through the engine', () => {
     expect(harness.dispatched).toEqual(['fill_ref']);
   });
 
+  it('hands the text to the popup and only its length to the agent', async () => {
+    harness.target = { role: 'textbox', name: 'Note', tag: 'textarea', editable: true };
+    const engine = newEngine();
+    const blocked = await engine.handleRpc(act({ op: 'fill_ref', value: 'Thanks, see you Monday.' }), 'agent-rpc');
+    const listed = await engine.handleRpc({ id: 'l', action: 'browser.act.approvals', params: {} }, 'agent-rpc');
+    expect(engine.actApprovals.listForPopup()).toMatchObject([{ value: 'Thanks, see you Monday.', valueLength: 23 }]);
+    expect(listed.data).toMatchObject({ items: [{ valueLength: 23 }] });
+    expect(JSON.stringify([blocked, listed])).not.toContain('see you Monday');
+  });
+
   it('an approval covers only the exact text, even against a text built to look the same to a short checksum', async () => {
     harness.target = { role: 'textbox', name: 'Note', tag: 'textarea', editable: true };
     const engine = newEngine();

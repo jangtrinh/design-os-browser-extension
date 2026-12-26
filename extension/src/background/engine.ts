@@ -217,7 +217,7 @@ export class ExtensionEngine {
         target,
         ...(value !== undefined ? { valueLength: value.length, valueDigest: digestValue(value) } : {}),
         reason: decision.message,
-      });
+      }, value);
     this.onHumanGateBlocked?.('BLOCKED_POLICY', decision.message, pageUrl);
     return {
       ...this.blockedResponse(req.id, 'BLOCKED_POLICY', decision.code, decision.message, fence),

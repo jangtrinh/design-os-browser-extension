@@ -12,6 +12,7 @@
 - Evidence ids are checked: letters, digits, `-` and `_` only. Anything else is reported as `INVALID_EVIDENCE_ID`.
 - A link that opens no page (`#` or an empty address) follows the rules for buttons. "Show more" and "Next" still run directly; other labels need approval.
 - When the tab an agent names is closed, it gets `TARGET_TAB_NOT_FOUND` instead of an answer from another tab.
+- The approval popup shows the whole text an agent wants to type, scrollable when long. Agents still see only its length.
 
 ## 0.3.0 — 2026-11-16
 
