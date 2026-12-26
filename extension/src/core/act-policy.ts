@@ -13,6 +13,8 @@ export type ActOp = (typeof ACT_OPS)[number];
 export const DEFAULT_ALLOWED_HOSTS = ['www.linkedin.com', 'linkedin.com', '127.0.0.1', 'localhost'];
 
 export interface ActTarget {
+  /** Identity of the DOM element. A ref number can point at another element after a re-observe. */
+  elementKey?: string;
   role: string;
   name: string;
   tag: string;
@@ -23,6 +25,20 @@ export interface ActTarget {
 }
 
 export type ActClass = 'read' | 'write';
+
+/** True when `now` is the element that was checked and it still says what it said then. No key, no match. */
+export function sameTarget(checked: ActTarget, now: ActTarget): boolean {
+  return (
+    Boolean(checked.elementKey) &&
+    checked.elementKey === now.elementKey &&
+    checked.role === now.role &&
+    checked.name === now.name &&
+    checked.tag === now.tag &&
+    checked.href === now.href &&
+    checked.inputType === now.inputType &&
+    checked.inForm === now.inForm
+  );
+}
 
 export type ActDecision =
   | { allowed: true; cls: 'read'; reason: string }

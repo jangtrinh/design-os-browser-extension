@@ -17,6 +17,7 @@ import {
 } from '../adapters/linkedin/entity-normalizer.js';
 import type { LinkedInSearchCategory } from '../../../shared/linkedin-schema.js';
 import type { PageFence } from '../../../shared/rpc-envelope.js';
+import { sameTarget, type ActTarget } from '../core/act-policy.js';
 import { buildCompactDomSnapshot, inferName, inferRole } from '../core/dom-snapshot.js';
 import { scanDocumentHumanGate } from '../core/human-gate-detector.js';
 import { collectPageSnapshot } from '../core/page-collector.js';
@@ -50,6 +51,33 @@ interface IsolatedActionMessage {
 const passiveStore = createPassiveEntityStore();
 let lastRefMap = new Map<number, Element>();
 let lastRefEpoch = -1;
+const elementKeys = new WeakMap<Element, string>();
+
+/** One random key per element for as long as it lives in this page. */
+function elementKeyFor(el: Element): string {
+  let key = elementKeys.get(el);
+  if (!key) {
+    key = crypto.randomUUID();
+    elementKeys.set(el, key);
+  }
+  return key;
+}
+
+function describeElement(el: Element): ActTarget {
+  const tag = el.tagName.toLowerCase();
+  const type = el.getAttribute('type');
+  return {
+    elementKey: elementKeyFor(el),
+    role: inferRole(el),
+    name: inferName(el),
+    tag,
+    // An SVG link has an object in .href, so only HTML links use the resolved property.
+    ...(tag === 'a' ? { href: (el instanceof HTMLAnchorElement ? el.href : el.getAttribute('href')) || undefined } : {}),
+    ...(type ? { inputType: type.toLowerCase() } : {}),
+    inForm: Boolean(el.closest('form')),
+    editable: el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el.getAttribute('contenteditable') === 'true',
+  };
+}
 
 window.addEventListener('message', (event: MessageEvent) => {
   if (event.source !== window) return;
@@ -172,20 +200,22 @@ function handleIsolatedRpc(msg: IsolatedActionMessage): Record<string, unknown> 
       };
     }
 
+    const described = describeElement(target);
     if (msg.op === 'describe_ref') {
       // Lets the engine classify the act (read vs write) before anything is dispatched.
-      const tag = target.tagName.toLowerCase();
+      return { ok: true, outcome: 'COMMITTED', data: described };
+    }
+
+    // The page or the ref map can change between that check and this act, so compare again here.
+    const checked = msg.params?.checkedTarget as ActTarget | undefined;
+    if (!checked || !sameTarget(checked, described)) {
       return {
-        ok: true,
-        outcome: 'COMMITTED',
-        data: {
-          role: inferRole(target),
-          name: inferName(target),
-          tag,
-          ...(tag === 'a' ? { href: (target as HTMLAnchorElement).href || target.getAttribute('href') || undefined } : {}),
-          ...(target.getAttribute('type') ? { inputType: target.getAttribute('type')!.toLowerCase() } : {}),
-          inForm: Boolean(target.closest('form')),
-          editable: target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target.getAttribute('contenteditable') === 'true',
+        ok: false,
+        outcome: 'REJECTED_STALE',
+        error: {
+          code: 'BROWSER_REF_STALE',
+          message: `Element ref=${ref} changed after it was checked. Re-observe first.`,
+          retryable: false,
         },
       };
     }

@@ -29,7 +29,7 @@ cd design-os-browser-extension
 npm ci
 npm run typecheck
 npm run build
-npm test                                   # 21 Vitest suites, 102 tests
+npm test                                   # 21 Vitest suites, 107 tests
 python3 scripts/self_check.py --require-build
 ```
 
@@ -138,7 +138,7 @@ The 18 entities are 3 browser engines, 8 bridge primitives and 7 interaction bar
 | [`extension/`](extension/) | Chromium and Firefox MV3 source and builds, page epoch store, popup, site adapters |
 | [`cli/`](cli/) | Loopback broker, `node:sqlite` cache, `browser-agent` CLI, MCP stdio server, shared readers |
 | [`skills/es-browser-agent/`](skills/es-browser-agent/), [`workflows/`](workflows/), [`commands/`](commands/), [`bundles/`](bundles/) | Agent skill, playbooks and synced host bundles |
-| [`tests/`](tests/) | 21 Vitest suites (102 tests): fencing, human gates, normalizer, SQLite and MCP, manifests, skill gates, shared readers |
+| [`tests/`](tests/) | 21 Vitest suites (107 tests): fencing, human gates, normalizer, SQLite and MCP, manifests, skill gates, shared readers |
 | [`scripts/`](scripts/) | `build.mjs`, `e2e_visual_proof.mjs`, `skill_contract.mjs`, `sync_host_bundles.mjs`, `self_check.py`, `verify_bridge_primitives.py` |
 | [`docs/`](docs/) | The shared browser layer spec and the 2026-11-16 LinkedIn pilot |
 

@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { evaluateActPolicy, isAllowedUrl, type ActTarget } from '../extension/src/core/act-policy.js';
+import { evaluateActPolicy, isAllowedUrl, sameTarget, type ActTarget } from '../extension/src/core/act-policy.js';
 
 // ---- Engine harness: fake tab + content script; no browser, no network. ----
 const harness = vi.hoisted(() => ({
   tabUrl: 'https://www.linkedin.com/feed/',
   target: { role: 'link', name: 'Jang Trinh', tag: 'a', href: 'https://www.linkedin.com/in/jangtrinh/' } as Record<string, unknown>,
   dispatched: [] as string[],
+  lastParams: undefined as Record<string, unknown> | undefined,
 }));
 
 vi.mock('../extension/src/background/tab-router.js', () => ({
@@ -19,9 +20,10 @@ vi.mock('../extension/src/core/webext-polyfill.js', async (importOriginal) => {
     ...real,
     getSessionStore: () => real.createMemoryKeyValueStore(),
     getLocalStore: () => real.createMemoryKeyValueStore(),
-    sendTabMessage: async (_tabId: number, msg: { op: string }) => {
-      if (msg.op === 'describe_ref') return { ok: true, outcome: 'COMMITTED', data: harness.target };
+    sendTabMessage: async (_tabId: number, msg: { op: string; params?: Record<string, unknown> }) => {
+      if (msg.op === 'describe_ref') return { ok: true, outcome: 'COMMITTED', data: { elementKey: 'k', ...harness.target } };
       harness.dispatched.push(msg.op);
+      harness.lastParams = msg.params;
       return { ok: true, outcome: 'COMMITTED', data: { done: msg.op } };
     },
   };
@@ -184,6 +186,34 @@ describe('browser.act through the engine', () => {
       expect(res, `tab ${tabId}`).toMatchObject({ ok: false, outcome: 'REJECTED_STALE' });
     }
     expect(harness.dispatched).toEqual([]);
+  });
+
+  it.each([
+    ['another element took over the ref', { elementKey: 'b', role: 'button', name: 'Delete account', tag: 'button' }],
+    ['a lookalike element took over the ref', { elementKey: 'b', role: 'button', name: 'Share', tag: 'button' }],
+    ['the same element changed its label', { elementKey: 'a', role: 'button', name: 'Delete account', tag: 'button' }],
+  ])('an approval does not carry over when %s', async (_case, later) => {
+    harness.target = { elementKey: 'a', role: 'button', name: 'Share', tag: 'button' };
+    const engine = newEngine();
+    const first = await engine.handleRpc(act({}), 'agent-rpc');
+    const approvalId = (first.data as { approvalId: string }).approvalId;
+    await engine.handleRpc({ id: 'd', action: 'browser.act.decide', params: { approvalId, decision: 'approved' } }, 'extension-popup');
+    harness.target = later;
+    const res = await engine.handleRpc(act({ approvalId }), 'agent-rpc');
+    expect(res.error?.code).toBe('ACT_REQUIRES_HUMAN_APPROVAL');
+    expect(harness.dispatched).toEqual([]);
+  });
+
+  it('the page is told which element was checked, whatever the agent sends', async () => {
+    harness.target = { role: 'link', name: 'Jang Trinh', tag: 'a', href: 'https://www.linkedin.com/in/jangtrinh/' };
+    await newEngine().handleRpc(act({ checkedTarget: { elementKey: 'other' } }), 'agent-rpc');
+    expect(harness.lastParams).toEqual({ ref: 3, value: undefined, checkedTarget: { elementKey: 'k', ...harness.target } });
+  });
+
+  it('two descriptions without an element key never count as the same element', () => {
+    const button: ActTarget = { role: 'button', name: 'Share', tag: 'button' };
+    expect(sameTarget(button, button)).toBe(false);
+    expect(sameTarget({ ...button, elementKey: 'a' }, { ...button, elementKey: 'a' })).toBe(true);
   });
 
   it('disallowed domain rejected, and --url navigation off the allowlist is refused', async () => {

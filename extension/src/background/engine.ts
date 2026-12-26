@@ -161,9 +161,9 @@ export class ExtensionEngine {
 
   /**
    * Allowlist + read/write classification for browser.act. Returns a response when the act
-   * must not run now (rejected, needs human approval, or pacing), otherwise null.
+   * must not run now (rejected, needs human approval, or pacing), otherwise the checked target.
    */
-  private async checkActPolicy(req: RpcRequest, tabId: number, pageUrl: string, fence: PageFence): Promise<RpcResponse | null> {
+  private async checkActPolicy(req: RpcRequest, tabId: number, pageUrl: string, fence: PageFence): Promise<RpcResponse | ActTarget> {
     const op = String(req.params?.op ?? '');
     const ref = typeof req.params?.ref === 'number' ? req.params.ref : -1;
     const value = typeof req.params?.value === 'string' ? req.params.value : undefined;
@@ -192,18 +192,18 @@ export class ExtensionEngine {
     const decision = evaluateActPolicy({ op, target, pageUrl });
     if (decision.allowed) {
       return this.bumpRead()
-        ? null
+        ? target
         : this.blockedResponse(req.id, 'BLOCKED_CHALLENGE', 'PACING_LIMIT_EXCEEDED', 'Hourly read cap reached.', fence);
     }
     if (!decision.needsHuman) {
       return this.blockedResponse(req.id, 'BLOCKED_POLICY', decision.code, decision.message, fence);
     }
 
-    const call = { op: op as ActOp, ref, tabId, epoch: fence.epoch, value };
+    const call = { op: op as ActOp, ref, tabId, epoch: fence.epoch, value, target };
     const approvalId = typeof req.params?.approvalId === 'string' ? req.params.approvalId : '';
     if (approvalId && this.actApprovals.consume(approvalId, call)) {
       return this.bumpActWrite()
-        ? null
+        ? target
         : this.blockedResponse(req.id, 'BLOCKED_POLICY', 'PACING_LIMIT_EXCEEDED', 'Hourly approved-write cap reached.', fence);
     }
     const pending =
@@ -516,8 +516,8 @@ export class ExtensionEngine {
     }
 
     if (action === 'browser.act') {
-      const gateRes = await this.checkActPolicy(req, tab.id, activeUrl, req.fence ?? fence);
-      if (gateRes) return gateRes;
+      const checkedTarget = await this.checkActPolicy(req, tab.id, activeUrl, req.fence ?? fence);
+      if ('outcome' in checkedTarget) return checkedTarget;
       const opType = req.params?.op as ActOp;
       const dispatched = await this.epochStore.withFencedTimeout(
         req.fence ?? fence,
@@ -527,7 +527,7 @@ export class ExtensionEngine {
             __designOsIsolatedRpc: true,
             op: opType,
             fence: req.fence ?? fence,
-            params: req.params ?? {},
+            params: { ref: req.params?.ref, value: req.params?.value, checkedTarget },
           }),
       );
       if (!dispatched.ok) {
