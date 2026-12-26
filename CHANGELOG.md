@@ -10,6 +10,7 @@
 - An approval is bound to the element that was shown, and a typing approval to the exact text with SHA-256.
 - Links with common Vietnamese write labels such as "Gửi", "Thích bài viết" or "Hủy lời mời" need approval.
 - Evidence ids are checked: letters, digits, `-` and `_` only. Anything else is reported as `INVALID_EVIDENCE_ID`.
+- A link that opens no page (`#` or an empty address) follows the rules for buttons. "Show more" and "Next" still run directly; other labels need approval.
 
 ## 0.3.0 — 2026-11-16
 

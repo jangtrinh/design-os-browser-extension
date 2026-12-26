@@ -108,6 +108,29 @@ describe('act policy (pure)', () => {
     }
   });
 
+  it('treats a link that opens no page like a button', () => {
+    const at = (href: string, name = 'Mystery control', pageUrl = page) =>
+      evaluateActPolicy({ op: 'click_ref', target: t('link', name, { href }), pageUrl });
+
+    for (const [href, pageUrl] of [
+      ['https://www.linkedin.com/feed/#'],
+      ['https://www.linkedin.com/feed/#!'],
+      ['https://www.linkedin.com/feed/#0'],
+      ['https://www.linkedin.com/feed/'],
+      ['https://www.linkedin.com/feed/', 'https://www.linkedin.com/feed/#comments'],
+      ['https://www.linkedin.com/', 'https://www.linkedin.com'],
+      ['https://www.linkedin.com/base/#'],
+      ['#'],
+      ['javascript:void(0)'],
+    ]) {
+      expect(at(href, undefined, pageUrl), href).toMatchObject({ allowed: false, code: 'ACT_REQUIRES_HUMAN_APPROVAL' });
+    }
+    expect(at('https://www.linkedin.com/feed/#', 'Show more')).toMatchObject({ allowed: true, cls: 'read' });
+    expect(at('https://www.linkedin.com/feed/#', 'Next')).toMatchObject({ allowed: true, cls: 'read' });
+    expect(at('https://www.linkedin.com/feed/#comments')).toMatchObject({ allowed: true, cls: 'read' });
+    expect(at('https://www.linkedin.com/feed/?page=2')).toMatchObject({ allowed: true, cls: 'read' });
+  });
+
   it('rejects disallowed domains, off-allowlist links and unknown ops outright', () => {
     expect(evaluateActPolicy({ op: 'click_ref', target: t('button', 'Show more'), pageUrl: 'https://evil.example/' })).toMatchObject({ allowed: false, code: 'ACT_DOMAIN_NOT_ALLOWED', needsHuman: false });
     expect(evaluateActPolicy({ op: 'click_ref', target: t('link', 'Read more', { href: 'https://evil.example/x' }), pageUrl: page })).toMatchObject({ allowed: false, code: 'ACT_DOMAIN_NOT_ALLOWED' });

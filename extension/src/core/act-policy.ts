@@ -89,6 +89,14 @@ export function isAllowedUrl(rawUrl: string | undefined, hosts: string[] = DEFAU
   }
 }
 
+/**
+ * True for a link that loads no page: it points at the page itself (`href=""`) or at a fragment
+ * that names no section (`#`, `#!`). What a click does is then up to a script, as with a button.
+ */
+function staysOnPage(href: URL, pageUrl: string): boolean {
+  return /#\P{L}*$/u.test(href.href) || href.href === new URL('', pageUrl).href;
+}
+
 export function classifyAct(op: ActOp, target: ActTarget, pageUrl: string): { cls: ActClass; reason: string } {
   if (op === 'fill_ref') return { cls: 'write', reason: 'typing into a field is a write' };
   const name = target.name.trim();
@@ -105,7 +113,7 @@ export function classifyAct(op: ActOp, target: ActTarget, pageUrl: string): { cl
     }
     if (WRITE_PATH_RE.test(href.pathname)) return { cls: 'write', reason: `link opens a write flow (${href.pathname})` };
     if (href.protocol === 'javascript:') return { cls: 'write', reason: 'javascript: link' };
-    return { cls: 'read', reason: 'navigation link' };
+    if (!staysOnPage(href, pageUrl)) return { cls: 'read', reason: 'navigation link' };
   }
   if (target.role === 'tab' || READ_BUTTON_RE.test(name)) return { cls: 'read', reason: 'reveals or paginates content' };
   return { cls: 'write', reason: 'unknown control; treated as a write by default' };
