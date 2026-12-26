@@ -487,7 +487,18 @@ export class LinkedInSqliteCache {
 
   queryReadOnlySql(rawSql: string): Record<string, unknown>[] {
     const clean = validateReadOnlySelectSql(rawSql);
-    return this.db.prepare(clean).all() as Record<string, unknown>[];
+    // The keyword check gives early, clear errors; SQLite itself guarantees nothing is written.
+    this.db.exec('PRAGMA query_only = ON');
+    try {
+      return this.db.prepare(clean).all() as Record<string, unknown>[];
+    } catch (err) {
+      if (err instanceof Error && /readonly database/i.test(err.message)) {
+        throw new Error('SQL_READ_ONLY_VIOLATION: The query tried to change the cache.');
+      }
+      throw err;
+    } finally {
+      this.db.exec('PRAGMA query_only = OFF');
+    }
   }
 
   close(): void {

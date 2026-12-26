@@ -1,5 +1,6 @@
+import { sha256Hex } from '../../../shared/hash.js';
 import type { CallerOrigin } from '../../../shared/rpc-envelope.js';
-import type { ActOp, ActTarget } from './act-policy.js';
+import { sameTarget, type ActOp, type ActTarget } from './act-policy.js';
 
 const APPROVAL_TTL_MS = 120_000;
 
@@ -18,21 +19,17 @@ export interface ActApproval {
   createdAt: number;
 }
 
-/** Small non-cryptographic digest so an approval binds to the exact text without storing it twice. */
+/** Binds an approval to the exact text without storing it twice. JSON keeps lone surrogates distinct. */
 export function digestValue(value: string | undefined): string | undefined {
   if (value === undefined) return undefined;
-  let h = 0x811c9dc5;
-  for (let i = 0; i < value.length; i += 1) {
-    h ^= value.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16);
+  return sha256Hex(JSON.stringify(value));
 }
 
 /**
  * Per-call human approvals for write acts. In memory only: an MV3 worker restart drops
  * every pending or approved entry, which fails closed. Approvals are single-use, expire
- * after two minutes, bind to (op, ref, tab, epoch, value) and only `extension-popup` may decide.
+ * after two minutes, bind to (op, element as shown, ref, tab, epoch, value) and only
+ * `extension-popup` may decide.
  */
 export class ActApprovalStore {
   private readonly items = new Map<string, ActApproval>();
@@ -70,7 +67,7 @@ export class ActApprovalStore {
   }
 
   /** Consumes an approved entry if it matches this exact call. */
-  consume(approvalId: string, call: { op: ActOp; ref: number; tabId: number; epoch: number; value?: string }): boolean {
+  consume(approvalId: string, call: { op: ActOp; ref: number; tabId: number; epoch: number; value?: string; target: ActTarget }): boolean {
     this.prune();
     const item = this.items.get(approvalId);
     if (!item || item.status !== 'approved') return false;
@@ -79,6 +76,7 @@ export class ActApprovalStore {
       item.ref === call.ref &&
       item.tabId === call.tabId &&
       item.epoch === call.epoch &&
+      sameTarget(item.target, call.target) &&
       item.valueDigest === digestValue(call.value);
     if (!matches) return false;
     item.status = 'used';

@@ -4,6 +4,7 @@ import type {
   CopilotQueueStatus,
 } from '../../../../shared/linkedin-schema.js';
 import type { CallerOrigin, HumanGateState, PageFence } from '../../../../shared/rpc-envelope.js';
+import { isAllowedUrl } from '../../core/act-policy.js';
 import type { KeyValueStore } from '../../core/webext-polyfill.js';
 
 const COPILOT_QUEUE_STORAGE_KEY = 'design_os_linkedin_copilot_queue';
@@ -25,12 +26,22 @@ const COMPOSER_SELECTORS = [
 ];
 
 /**
- * Safely fills a visible LinkedIn composer without EVER clicking Send/Submit.
+ * Fills a visible LinkedIn composer without EVER clicking Send/Submit. The selectors also match
+ * editors on other sites, so any host outside the act allowlist is left untouched.
  */
 export function prefillVisibleComposer(
   doc: Document,
   body: string,
 ): ComposerPrefillOutcome {
+  if (!isAllowedUrl(doc.location?.href)) {
+    return {
+      prefilled: false,
+      sent: false,
+      length: 0,
+      reason: 'Prefill only runs on LinkedIn and localhost; draft saved in Copilot Approval Queue only.',
+    };
+  }
+
   let targetEl: Element | null = null;
   let selectorMatched: string | undefined;
 
