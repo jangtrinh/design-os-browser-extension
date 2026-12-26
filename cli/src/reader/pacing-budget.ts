@@ -41,6 +41,9 @@ export function resolveBudgetKey(site: ReaderSiteId, targetUrl?: string): { effe
     site === 'jobs' && (host === 'linkedin.com' || host.endsWith('.linkedin.com'))
       ? 'linkedin'
       : site;
+  if (!Object.hasOwn(SITE_PACING_POLICIES, effectiveSite)) {
+    throw new Error(`UNKNOWN_SITE: "${effectiveSite}" is not a reader site. Use one of: ${Object.keys(SITE_PACING_POLICIES).join(', ')}.`);
+  }
   const policy = SITE_PACING_POLICIES[effectiveSite];
   const budgetKey = policy.perHost && host ? `${effectiveSite}:${host}` : effectiveSite;
   return { effectiveSite, budgetKey, policy };

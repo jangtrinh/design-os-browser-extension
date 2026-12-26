@@ -66,6 +66,17 @@ function sendGuardFailure(res: ServerResponse, failure: GuardFailure): void {
   });
 }
 
+/** Null for a request target that is not a valid URL on this broker, such as `//` or `//other.host/ws`. */
+function parseRequestUrl(req: IncomingMessage, host: string, port: number): URL | null {
+  try {
+    const base = new URL(`http://${host}:${port}`);
+    const url = new URL(req.url ?? '/', base);
+    return url.origin === base.origin ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
@@ -171,12 +182,16 @@ export async function startBrokerServer(options: BrokerOptions = {}): Promise<Ru
     },
   });
 
-  const server = createServer(async (req, res) => {
-    const reqUrl = new URL(req.url ?? '/', `http://${host}:${port}`);
-
+  const handleRequest = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const hostOrigin = checkHostAndOrigin(req, port);
     if (hostOrigin) {
       sendGuardFailure(res, hostOrigin);
+      return;
+    }
+
+    const reqUrl = parseRequestUrl(req, host, port);
+    if (!reqUrl) {
+      sendJson(res, 400, { ok: false, error: { code: 'INVALID_URL', message: 'Request path is not a valid URL.' } });
       return;
     }
 
@@ -341,13 +356,28 @@ export async function startBrokerServer(options: BrokerOptions = {}): Promise<Ru
     }
 
     sendJson(res, 404, { ok: false, error: { code: 'NOT_FOUND', message: 'Route not found.' } });
+  };
+
+  // One bad request must never take the broker down for every other caller.
+  const server = createServer((req, res) => {
+    handleRequest(req, res).catch((err: unknown) => {
+      if (res.headersSent) {
+        res.destroy();
+        return;
+      }
+      sendJson(res, 500, {
+        ok: false,
+        outcome: 'BLOCKED',
+        error: { code: 'REQUEST_FAILED', message: err instanceof Error ? err.message : String(err), retryable: false },
+      });
+    });
   });
 
   const wss = new WebSocketServer({ noServer: true });
 
   server.on('upgrade', (req, socket, head) => {
-    const reqUrl = new URL(req.url ?? '/', `http://${host}:${port}`);
-    if (reqUrl.pathname !== '/ws') {
+    const reqUrl = parseRequestUrl(req, host, port);
+    if (reqUrl?.pathname !== '/ws') {
       socket.destroy();
       return;
     }

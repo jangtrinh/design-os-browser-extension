@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- The broker answers malformed requests with an error and keeps running. An unknown reader site is reported with the list of valid ones.
 - Cache queries run with SQLite `query_only` on, so a query can never change the cache.
 - Copilot prefill only fills a composer on LinkedIn or localhost. On any other site the draft is queued and the page is left alone.
 - `browser_observe` and `linkedin_status` over MCP use the `tabId` they are given. `browser_act` without a full fence is rejected as stale.
