@@ -37,7 +37,7 @@ export async function fetchBrokerHealth(cfg: BrokerClientConfig = {}): Promise<{
 }> {
   const baseUrl = resolveBrokerBaseUrl(cfg);
   try {
-    const res = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(2500) });
+    const res = await fetch(`${baseUrl}/health`, { headers: authHeaders(), signal: AbortSignal.timeout(2500) });
     const data = (await res.json()) as Record<string, unknown>;
     return {
       reachable: res.ok && data.service === 'design-os-browser-agent',

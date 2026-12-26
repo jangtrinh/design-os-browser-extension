@@ -1,45 +1,12 @@
-import { DEFAULT_BROKER_HOST, DEFAULT_BROKER_PORT } from '../../../shared/rpc-envelope.js';
+import { DEFAULT_BROKER_HOST, DEFAULT_BROKER_PORT, PROTOCOL_VERSION } from '../../../shared/rpc-envelope.js';
 import { callBrokerReaderApi, callBrokerRpc, fetchBrokerHealth, queryCacheWithFallback } from '../daemon/client.js';
 import { readLinkedInComments } from './linkedin-comments.js';
 import { loadOrCreatePairingToken, resolvePairingFilePath } from '../daemon/pairing.js';
 import { redactToken } from '../daemon/request-guard.js';
-import { runDoctor } from './doctor.js';
+import { findArgumentError, parseCliArgs, readGrammar } from './cli-arguments.js';
+import { RESTART_BROKER_FIX, runDoctor } from './doctor.js';
 import { startBrokerServer } from '../daemon/ws-broker.js';
 import { runMcpStdioLoop } from '../mcp/stdio-server.js';
-
-export interface ParsedFlags {
-  positional: string[];
-  flags: Record<string, string | boolean>;
-}
-
-export function parseCliArgs(argv: string[]): ParsedFlags {
-  const positional: string[] = [];
-  const flags: Record<string, string | boolean> = {};
-
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (!arg.startsWith('--')) {
-      positional.push(arg);
-      continue;
-    }
-    const eqIdx = arg.indexOf('=');
-    if (eqIdx !== -1) {
-      const k = arg.slice(2, eqIdx);
-      const v = arg.slice(eqIdx + 1);
-      flags[k] = v;
-      continue;
-    }
-    const key = arg.slice(2);
-    const next = argv[i + 1];
-    if (next !== undefined && !next.startsWith('--')) {
-      flags[key] = next;
-      i += 1;
-    } else {
-      flags[key] = true;
-    }
-  }
-  return { positional, flags };
-}
 
 function outJson(payload: unknown, exitCode = 0): number {
   const verdict = exitCode === 0 ? 'AGENT_OK' : 'AGENT_FAIL';
@@ -73,23 +40,34 @@ function getHelpText(): string {
     '  linkedin queue [--status <pending|prefilled|approved|rejected>] [--json]',
     '  linkedin cache --sql "SELECT ..." [--json]',
     '  reader list [--site <site>] [--json]',
-    '  reader read --site <site> --view <view> [--target <url>] [--max-age-s <n>] [--evidence <off|json|json+screenshot>] [--bot <name>] [--routine <name>] [--json]',
-    '  reader check --check <duplicate_text|profile_links|link_status|subreddit_rules> [--params <json>] [--json]',
-    '  reader cache [--sql "SELECT ..." | --site <site> --view <view>] [--json]',
+    '  reader read --site <site> --view <view> [--target <url>] [--max-age-s <n>] [--evidence <off|json|json+screenshot>] [--params <json>] [--bot <name>] [--routine <name>] [--json]',
+    '  reader check --check <duplicate_text|profile_links|link_status|subreddit_rules> [--params <json>] [--bot <name>] [--routine <name>] [--json]',
+    '  reader cache [--sql "SELECT ..." | --site <site> --view <view> --target-key <key> --since <iso>] [--json]',
     '  reader pacing [--site <site>] [--json]',
     '  reader guard [--site <site>] [--json]',
     '  reader evidence --evidence-id <id> [--json]',
     '  reader audit [--since <iso>] [--site <site>] [--caller <bot>] [--json]',
     '  mcp   (start MCP JSON-RPC 2.0 stdio server)',
+    '',
+    'Every command also takes --port <n>.',
   ].join('\n');
 }
 
 export async function dispatchCli(argv: string[]): Promise<number> {
-  const { positional, flags } = parseCliArgs(argv);
+  const grammar = readGrammar(getHelpText());
+  const args = parseCliArgs(argv, grammar);
+  const { positional, flags } = args;
   const cmd = positional[0];
   const sub = positional[1];
   const port = flags.port ? Number(flags.port) : undefined;
   const brokerCfg = { host: DEFAULT_BROKER_HOST, port };
+
+  const mistake = cmd === 'help' || flags.help === true ? null : findArgumentError(args, grammar);
+  if (mistake) {
+    // stdout belongs to the MCP protocol, so that command explains itself on stderr.
+    if (cmd === 'mcp') process.stderr.write(`${mistake}\n`);
+    return cmd === 'mcp' ? 1 : outJson({ ok: false, error: { code: 'INVALID_ARGUMENT', message: mistake } }, 1);
+  }
 
   if (!cmd || cmd === 'help' || flags.help) {
     process.stdout.write(`${getHelpText()}\n`);
@@ -120,6 +98,17 @@ export async function dispatchCli(argv: string[]): Promise<number> {
 
     if (sub === 'start') {
       const existing = await fetchBrokerHealth(brokerCfg);
+      const running = String(existing.data?.protocolVersion ?? 'unknown');
+      if (existing.reachable && running !== PROTOCOL_VERSION) {
+        return outJson({
+          ...existing.data,
+          ok: false,
+          error: {
+            code: 'BROKER_VERSION_MISMATCH',
+            message: `A broker of version ${running} is already running; this CLI is ${PROTOCOL_VERSION}. ${RESTART_BROKER_FIX}`,
+          },
+        }, 1);
+      }
       if (existing.reachable) {
         return outJson({
           ok: true,

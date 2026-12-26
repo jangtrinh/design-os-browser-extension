@@ -275,12 +275,12 @@ export class ReaderRuntime {
     const activeHandler = handler!;
     const target = input.target?.trim() || activeHandler.resolveTargetUrl(params) || '';
     const targetKey = deriveTargetKey(input.site, input.view, target, params);
-    const paramAllowedHosts = Array.isArray(params.allowed_hosts) ? params.allowed_hosts.map(String) : [];
     const urlCheck = validateReaderTargetUrl({
       site: input.site,
       targetUrl: target,
       allowFixtureLoopback: this.allowFixtureLoopback,
-      configuredAllowedHosts: [...activeHandler.descriptor.allowedHosts, ...this.configuredAllowedHosts, ...paramAllowedHosts],
+      configuredAllowedHosts: [...activeHandler.descriptor.allowedHosts, ...this.configuredAllowedHosts],
+      callerAllowedHosts: params.allowed_hosts,
     });
     if (!urlCheck.ok) {
       return this.failEnvelope(input.site, input.view, target, targetKey, caller, 'BLOCKED_POLICY', urlCheck.code ?? 'BLOCKED_POLICY', urlCheck.message ?? 'URL rejected');

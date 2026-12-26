@@ -26,7 +26,7 @@ import { LinkedInSqliteCache } from '../db/sqlite-cache.js';
 import { ReaderRuntime } from '../reader/reader-runtime.js';
 import { renderFixtureRoute } from './fixture-pages.js';
 import { loadOrCreatePairingToken } from './pairing.js';
-import { checkAuthorizedRequest, checkHostAndOrigin, type GuardFailure } from './request-guard.js';
+import { checkAuthorizedRequest, checkHostAndOrigin, extractToken, tokenMatches, type GuardFailure } from './request-guard.js';
 
 export interface BrokerOptions {
   host?: string;
@@ -216,7 +216,7 @@ export async function startBrokerServer(options: BrokerOptions = {}): Promise<Ru
         extensionConnected: Boolean(activeSocket && activeSocket.readyState === activeSocket.OPEN),
         extensionCapabilities: extensionCaps,
         extensionVersion,
-        dbPath: cache.dbPath,
+        ...(tokenMatches(extractToken(req), token) ? { dbPath: cache.dbPath } : {}),
       });
       return;
     }

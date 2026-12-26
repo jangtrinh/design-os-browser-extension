@@ -14,6 +14,10 @@
 - When the tab an agent names is closed, it gets `TARGET_TAB_NOT_FOUND` instead of an answer from another tab.
 - The approval popup shows the whole text an agent wants to type, scrollable when long. Agents still see only its length.
 - Evidence that was asked for with a screenshot but has none says so: `SCREENSHOT_MISSING` in the notes and `screenshot_missing` from `evidence_get`.
+- The CLI refuses unknown flags, stray words, bad numbers and `--params` that is not a JSON object, and says what to change.
+- `daemon start` reports `BROKER_VERSION_MISMATCH` when a broker of another version is already running.
+- `/health` gives the cache path only to callers with the pairing token.
+- `allowed_hosts` in a read can only narrow the hosts an adapter allows.
 
 ## 0.3.0 — 2026-11-16
 

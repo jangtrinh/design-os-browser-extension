@@ -37,6 +37,8 @@ export function validateReaderTargetUrl(params: {
   targetUrl: string;
   allowFixtureLoopback?: boolean;
   configuredAllowedHosts?: string[];
+  /** `allowed_hosts` as the caller sent it: one host or a list. */
+  callerAllowedHosts?: unknown;
 }): { ok: boolean; code?: string; message?: string } {
   let parsed: URL;
   try {
@@ -50,6 +52,11 @@ export function validateReaderTargetUrl(params: {
   }
 
   const host = parsed.hostname.toLowerCase();
+  // The caller's own list can only rule hosts out: every check below still applies.
+  const callerHosts = params.callerAllowedHosts == null ? [] : [params.callerAllowedHosts].flat().map(String);
+  if (callerHosts.length > 0 && !hostMatchesAllowed(host, callerHosts)) {
+    return { ok: false, code: 'BLOCKED_POLICY', message: `Host "${host}" is not in the allowed_hosts of this call.` };
+  }
   const isFixtureLoopback =
     Boolean(params.allowFixtureLoopback) &&
     parsed.protocol === 'http:' &&
