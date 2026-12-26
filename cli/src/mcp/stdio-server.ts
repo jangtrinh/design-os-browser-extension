@@ -241,11 +241,12 @@ const TAB_TARGET_TOOLS = new Set(['browser_observe', 'linkedin_status']);
  * of the act running against whatever page is current.
  */
 function fenceFromArgs(toolName: string, args: Record<string, unknown>): PageFence | undefined {
+  const tabId = /^\d+$/.test(String(args.tabId)) ? Number(args.tabId) : 0;
   const complete = typeof args.pageId === 'string' && typeof args.epoch === 'number' && typeof args.leaseId === 'string';
-  const namesTab = TAB_TARGET_TOOLS.has(toolName) && typeof args.tabId === 'number';
+  const namesTab = TAB_TARGET_TOOLS.has(toolName) && tabId > 0;
   if (!complete && !namesTab && toolName !== 'browser_act') return undefined;
   return {
-    tabId: Number(args.tabId ?? 0),
+    tabId,
     pageId: typeof args.pageId === 'string' ? args.pageId : '',
     epoch: typeof args.epoch === 'number' ? args.epoch : 0,
     leaseId: typeof args.leaseId === 'string' ? args.leaseId : '',

@@ -20,7 +20,9 @@ describe('MCP tools act on the tab the caller names', () => {
 
   it.each(['browser_observe', 'linkedin_status'])('%s passes tabId to the extension', async (tool) => {
     expect(await call(tool, { tabId: 42 })).toMatchObject({ tabId: 42 });
+    expect(await call(tool, { tabId: '42' })).toMatchObject({ tabId: 42 });
     expect(await call(tool, {})).toBeUndefined();
+    expect(await call(tool, { tabId: true })).toBeUndefined();
   });
 
   it('browser_act keeps the full fence', async () => {
