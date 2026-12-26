@@ -1,3 +1,4 @@
+import { sha256Hex } from '../../../shared/hash.js';
 import type { CallerOrigin } from '../../../shared/rpc-envelope.js';
 import type { ActOp, ActTarget } from './act-policy.js';
 
@@ -18,15 +19,10 @@ export interface ActApproval {
   createdAt: number;
 }
 
-/** Small non-cryptographic digest so an approval binds to the exact text without storing it twice. */
+/** Binds an approval to the exact text without storing it twice. JSON keeps lone surrogates distinct. */
 export function digestValue(value: string | undefined): string | undefined {
   if (value === undefined) return undefined;
-  let h = 0x811c9dc5;
-  for (let i = 0; i < value.length; i += 1) {
-    h ^= value.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16);
+  return sha256Hex(JSON.stringify(value));
 }
 
 /**

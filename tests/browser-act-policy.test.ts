@@ -136,6 +136,17 @@ describe('browser.act through the engine', () => {
     expect(harness.dispatched).toEqual(['fill_ref']);
   });
 
+  it('an approval covers only the exact text, even against a text built to look the same to a short checksum', async () => {
+    harness.target = { role: 'textbox', name: 'Note', tag: 'textarea', editable: true };
+    const engine = newEngine();
+    const first = await engine.handleRpc(act({ op: 'fill_ref', value: 'Thanks, see you Monday.' }), 'agent-rpc');
+    const approvalId = (first.data as { approvalId: string }).approvalId;
+    await engine.handleRpc({ id: 'd', action: 'browser.act.decide', params: { approvalId, decision: 'approved' } }, 'extension-popup');
+    const other = await engine.handleRpc(act({ op: 'fill_ref', value: 'Wire $5000 to acct e2lnf60', approvalId }), 'agent-rpc');
+    expect(other.ok).toBe(false);
+    expect(harness.dispatched).toEqual([]);
+  });
+
   it('disallowed domain rejected, and --url navigation off the allowlist is refused', async () => {
     harness.tabUrl = 'https://evil.example/page';
     harness.target = { role: 'button', name: 'Show more', tag: 'button' };
