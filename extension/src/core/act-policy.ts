@@ -32,6 +32,22 @@ export type ActDecision =
 const WRITE_NAME_RE =
   /\b(send|post|publish|submit|like|react|reaction|celebrate|support|love|insightful|funny|curious|comment|reply|repost|share|connect|invite|follow|unfollow|message|accept|ignore|withdraw|endorse|apply|save|delete|remove|report|block|hide|mute|pay|buy|purchase|subscribe|upgrade|confirm|boost|edit|add|create|recommend|vote|sign|log ?out|join|enroll|book|reserve|download)\b/i;
 
+/**
+ * The same actions in LinkedIn's Vietnamese UI. `\b` only knows ASCII letters, so word edges use
+ * \p{L}. A verb after a number or a word such as "lượt", "người" or "xem" is a count or a read
+ * ("12 bình luận", "Xem bình luận"), not an action.
+ */
+const VI_WRITE_NAME_RE =
+  /(?<![\p{L}\p{N}])(?<!(?:\p{N}[+\s]*(?:k|n|tr)?|lượt|người|lời|xem|cả|các|đã|đang)\s)(?:gửi|đăng (?:bài|lại|tải|tin|ký|nhập|xuất)|xuất bản|bỏ thích|yêu thích|bình luận|trả lời|phản hồi|chia sẻ|kết nối|mời|theo dõi|nhắn tin|chấp nhận|từ chối|rút lại|xác nhận|ứng tuyển|nộp đơn|bỏ lưu|x(?:óa|oá)|gỡ|báo cáo|chặn|ẩn|thanh toán|mua|nâng cấp|chỉnh sửa|sửa|tạo|thêm vào|tham gia|bình chọn|tải xuống)(?!\p{L})/iu;
+
+/** Verbs that are also Vietnamese names ("Hải Đăng", "Thích Nhất Hạnh") count only as the whole label. */
+const VI_WRITE_LABEL_RE = /^(?:đăng|thích|lưu)$/iu;
+
+function namesWriteAction(name: string): boolean {
+  const composed = name.normalize('NFC');
+  return WRITE_NAME_RE.test(composed) || VI_WRITE_NAME_RE.test(composed) || VI_WRITE_LABEL_RE.test(composed);
+}
+
 /** Clicks that only reveal, paginate or close content on the current page. */
 const READ_BUTTON_RE =
   /^(show|see|load|view) (more|all|less|previous|translation|details|analytics|replies|comments|more comments|more replies|previous comments|previous replies)\b|^(…|\.\.\.)?\s*more$|^(next|previous|page \d+|close|dismiss|cancel|back|expand|collapse)$/i;
@@ -55,7 +71,7 @@ export function isAllowedUrl(rawUrl: string | undefined, hosts: string[] = DEFAU
 export function classifyAct(op: ActOp, target: ActTarget, pageUrl: string): { cls: ActClass; reason: string } {
   if (op === 'fill_ref') return { cls: 'write', reason: 'typing into a field is a write' };
   const name = target.name.trim();
-  if (WRITE_NAME_RE.test(name)) return { cls: 'write', reason: `label "${name.slice(0, 60)}" names a write action` };
+  if (namesWriteAction(name)) return { cls: 'write', reason: `label "${name.slice(0, 60)}" names a write action` };
   if (target.inputType === 'submit' || (target.tag === 'button' && target.inForm)) {
     return { cls: 'write', reason: 'submits a form' };
   }

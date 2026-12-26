@@ -76,6 +76,28 @@ describe('act policy (pure)', () => {
     }
   });
 
+  const link = (name: string) => evaluateActPolicy({ op: 'click_ref', target: t('link', name, { href: 'https://www.linkedin.com/feed/update/urn:li:share:1/' }), pageUrl: page });
+
+  it('blocks Vietnamese write labels on links, in composed and decomposed Unicode', () => {
+    for (const name of [
+      'Gửi', 'Gửi tin nhắn', 'Đăng', 'Đăng bài', 'Đăng lại', 'Thích', 'Bỏ thích', 'Bình luận', 'Trả lời', 'Chia sẻ',
+      'Kết nối', 'Mời Lan kết nối', 'Theo dõi', 'Bỏ theo dõi', 'Nhắn tin', 'Chấp nhận', 'Từ chối', 'Ứng tuyển ngay',
+      'Lưu', 'Xóa', 'Xoá bài viết', 'Chỉnh sửa', 'Đăng xuất', 'Thanh toán', 'Tham gia nhóm',
+    ]) {
+      expect(link(name), name).toMatchObject({ allowed: false, code: 'ACT_REQUIRES_HUMAN_APPROVAL' });
+      expect(link(name.normalize('NFD')), `${name} (NFD)`).toMatchObject({ allowed: false });
+    }
+  });
+
+  it('still follows Vietnamese names, counts and read links without asking', () => {
+    for (const name of [
+      'Nguyễn Hải Đăng', 'Thích Nhất Hạnh', 'Lưu Quang Vũ', '12 bình luận', '1.234 người theo dõi', '500+ kết nối',
+      '3 lượt chia sẻ', '25 lượt thích', 'Xem bình luận', 'Xem tất cả bình luận', 'Đã lưu', 'Lời mời', 'Xem thêm', 'Bài viết',
+    ]) {
+      expect(link(name), name).toMatchObject({ allowed: true, cls: 'read' });
+    }
+  });
+
   it('rejects disallowed domains, off-allowlist links and unknown ops outright', () => {
     expect(evaluateActPolicy({ op: 'click_ref', target: t('button', 'Show more'), pageUrl: 'https://evil.example/' })).toMatchObject({ allowed: false, code: 'ACT_DOMAIN_NOT_ALLOWED', needsHuman: false });
     expect(evaluateActPolicy({ op: 'click_ref', target: t('link', 'Read more', { href: 'https://evil.example/x' }), pageUrl: page })).toMatchObject({ allowed: false, code: 'ACT_DOMAIN_NOT_ALLOWED' });
