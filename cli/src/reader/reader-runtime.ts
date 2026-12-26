@@ -14,7 +14,7 @@ import {
 import type { LinkedInSqliteCache } from '../db/sqlite-cache.js';
 import { AccountGuardManager } from './account-guard.js';
 import { ReaderAuditLog, type StoredAuditRow } from './audit-log.js';
-import { getEvidenceById, recordEvidenceBundle } from './evidence-recorder.js';
+import { getEvidenceById, recordEvidenceBundle, SCREENSHOT_MISSING_NOTE } from './evidence-recorder.js';
 import { PacingBudgetManager, type PacingClock } from './pacing-budget.js';
 import {
   deriveTargetKey,
@@ -184,6 +184,14 @@ export class ReaderRuntime {
   }
 
   async read(input: ReaderReadInput): Promise<ReaderEnvelope<Record<string, unknown>>> {
+    const env = await this.readView(input);
+    // Live, cached and paused answers all end here: whoever asked for an image learns there is none.
+    if (input.evidence !== 'json+screenshot' || !(env.ok || env.evidence_id)) return env;
+    const files = env.evidence_id ? getEvidenceById(env.evidence_id).manifest?.files : undefined;
+    return files?.['screenshot.png'] ? env : { ...env, notes: [...env.notes, SCREENSHOT_MISSING_NOTE] };
+  }
+
+  private async readView(input: ReaderReadInput): Promise<ReaderEnvelope<Record<string, unknown>>> {
     const handler = getReaderView(input.site, input.view);
     const composite = handler ? undefined : getCompositeReader(input.site, input.view);
     const params = input.params ?? {};

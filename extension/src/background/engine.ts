@@ -448,6 +448,15 @@ export class ExtensionEngine {
         humanGate: 'CLEAR',
         fence,
         data: { screenshotBase64 },
+        ...(screenshotBase64
+          ? {}
+          : {
+              error: {
+                code: 'SCREENSHOT_UNAVAILABLE',
+                message: 'The browser returned no image of this tab; the extension may not be allowed to capture it. Use browser.observe to read the page.',
+                retryable: false,
+              },
+            }),
       };
     }
 

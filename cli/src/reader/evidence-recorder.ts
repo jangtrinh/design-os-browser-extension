@@ -15,6 +15,9 @@ export function resolveEvidenceRoot(): string {
 /** An evidence id names one folder, so it holds only the characters `mintUlid` and site names use. */
 const EVIDENCE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 
+export const SCREENSHOT_MISSING_NOTE =
+  'SCREENSHOT_MISSING: this evidence has no screenshot, only JSON.';
+
 export interface EvidenceManifest {
   evidence_id: string;
   created_at: string;
@@ -87,18 +90,21 @@ export function recordEvidenceBundle(params: {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   chmodSync(dir, 0o700);
 
+  const screenshot = params.mode === 'json+screenshot' ? decodePngBase64(params.screenshotBase64 ?? '') : undefined;
+  const notes = screenshot?.byteLength === 0 ? [...params.envelope.notes, SCREENSHOT_MISSING_NOTE] : params.envelope.notes;
+
   const boundedData = truncateListsForEvidence(params.envelope.data, params.maxListItems ?? 50);
   const resultPath = join(dir, 'result.redacted.json');
   const files: EvidenceManifest['files'] = {};
   files['result.redacted.json'] = writePrivateFile(
     resultPath,
-    `${JSON.stringify({ ...params.envelope, evidence_id: evidenceId, data: boundedData }, null, 2)}\n`,
+    `${JSON.stringify({ ...params.envelope, evidence_id: evidenceId, notes, data: boundedData }, null, 2)}\n`,
   );
 
   let screenshotPath: string | undefined;
-  if (params.mode === 'json+screenshot' && params.screenshotBase64) {
+  if (screenshot?.byteLength) {
     screenshotPath = join(dir, 'screenshot.png');
-    files['screenshot.png'] = writePrivateFile(screenshotPath, decodePngBase64(params.screenshotBase64));
+    files['screenshot.png'] = writePrivateFile(screenshotPath, screenshot);
   }
 
   const { data: _omitted, ...headerOnly } = params.envelope;
@@ -106,7 +112,7 @@ export function recordEvidenceBundle(params: {
     evidence_id: evidenceId,
     created_at: formatIsoWithOffset(now),
     mode: params.mode,
-    envelope: { ...headerOnly, evidence_id: evidenceId },
+    envelope: { ...headerOnly, evidence_id: evidenceId, notes },
     files,
   };
   const manifestPath = join(dir, 'manifest.json');
@@ -122,6 +128,8 @@ export function getEvidenceById(evidenceId: string): {
   manifest?: EvidenceManifest;
   files?: string[];
   hashesValid?: boolean;
+  /** True when a screenshot was to be part of this evidence and the browser gave none. */
+  screenshot_missing?: boolean;
   error?: string;
 } {
   if (!EVIDENCE_ID_RE.test(evidenceId)) return { ok: false, evidence_id: evidenceId, error: 'INVALID_EVIDENCE_ID' };
@@ -149,6 +157,7 @@ export function getEvidenceById(evidenceId: string): {
         manifest,
         files: Object.keys(manifest.files).map((f) => join(candidate, f)),
         hashesValid,
+        screenshot_missing: manifest.mode === 'json+screenshot' && !manifest.files['screenshot.png'],
       };
     }
   }
