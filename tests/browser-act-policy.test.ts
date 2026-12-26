@@ -83,6 +83,11 @@ describe('act policy (pure)', () => {
       'Gửi', 'Gửi tin nhắn', 'Đăng', 'Đăng bài', 'Đăng lại', 'Thích', 'Bỏ thích', 'Bình luận', 'Trả lời', 'Chia sẻ',
       'Kết nối', 'Mời Lan kết nối', 'Theo dõi', 'Bỏ theo dõi', 'Nhắn tin', 'Chấp nhận', 'Từ chối', 'Ứng tuyển ngay',
       'Lưu', 'Xóa', 'Xoá bài viết', 'Chỉnh sửa', 'Đăng xuất', 'Thanh toán', 'Tham gia nhóm',
+      'Thích bài viết', 'Thích (5)', 'Lưu bài viết', 'Lưu việc làm', 'Lưu thay đổi', 'Đăng ngay', 'Đăng kí', 'ĐĂNG',
+      'Hủy lời mời', 'Huỷ lời mời', 'Thu hồi lời mời', 'Rút lời mời', 'Bỏ qua', 'Thêm kỹ năng', 'Quảng bá', 'Tắt thông báo',
+      'Đang theo dõi', '+ Theo dõi', 'Bước 2 xác nhận', '199k thanh toán', 'Đồng ý', 'Đồng ý và gửi',
+      'THÍCH BÀI VIẾT', 'LƯU VIỆC LÀM', 'ĐĂNG LẠI', 'Thích Bài Viết', 'Lưu Việc Làm', 'Đăng Tin', 'Bước 2 đăng kí', '1. Chỉnh sửa',
+      'Ngừng theo dõi', 'Nhấn để bỏ theo dõi', 'Nhấn để tải xuống', 'Bấm để báo cáo', 'Tiếp tục chỉnh sửa', 'Viết bình luận',
     ]) {
       expect(link(name), name).toMatchObject({ allowed: false, code: 'ACT_REQUIRES_HUMAN_APPROVAL' });
       expect(link(name.normalize('NFD')), `${name} (NFD)`).toMatchObject({ allowed: false });
@@ -93,6 +98,9 @@ describe('act policy (pure)', () => {
     for (const name of [
       'Nguyễn Hải Đăng', 'Thích Nhất Hạnh', 'Lưu Quang Vũ', '12 bình luận', '1.234 người theo dõi', '500+ kết nối',
       '3 lượt chia sẻ', '25 lượt thích', 'Xem bình luận', 'Xem tất cả bình luận', 'Đã lưu', 'Lời mời', 'Xem thêm', 'Bài viết',
+      'Xem thêm bình luận', 'Tải thêm bình luận', 'Xem thêm câu trả lời', 'Thêm', 'Trí tuệ nhân tạo', 'Đào tạo', 'Nhà sáng tạo',
+      'Thu mua', 'Chế độ ẩn danh', '10K+ kết nối', '1,5 nghìn bình luận', 'Kết nối của tôi', 'Tin nhắn đã gửi', 'Người gửi',
+      '12 thích', '500+ thích', '3 lưu', 'Xem báo cáo', 'Đã chỉnh sửa', '25 lượt thích bài viết',
     ]) {
       expect(link(name), name).toMatchObject({ allowed: true, cls: 'read' });
     }
@@ -166,6 +174,15 @@ describe('browser.act through the engine', () => {
     await engine.handleRpc({ id: 'd', action: 'browser.act.decide', params: { approvalId, decision: 'approved' } }, 'extension-popup');
     const other = await engine.handleRpc(act({ op: 'fill_ref', value: 'Wire $5000 to acct e2lnf60', approvalId }), 'agent-rpc');
     expect(other.ok).toBe(false);
+    expect(harness.dispatched).toEqual([]);
+  });
+
+  it('a blank fence, as MCP sends when page fields are missing, is rejected before anything runs', async () => {
+    harness.target = { role: 'link', name: 'Jang Trinh', tag: 'a', href: 'https://www.linkedin.com/in/jangtrinh/' };
+    for (const tabId of [0, 7]) {
+      const res = await newEngine().handleRpc({ ...act({}), fence: { tabId, pageId: '', epoch: 0, leaseId: '' } }, 'agent-rpc');
+      expect(res, `tab ${tabId}`).toMatchObject({ ok: false, outcome: 'REJECTED_STALE' });
+    }
     expect(harness.dispatched).toEqual([]);
   });
 

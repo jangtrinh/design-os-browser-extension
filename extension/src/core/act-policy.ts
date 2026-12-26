@@ -33,19 +33,24 @@ const WRITE_NAME_RE =
   /\b(send|post|publish|submit|like|react|reaction|celebrate|support|love|insightful|funny|curious|comment|reply|repost|share|connect|invite|follow|unfollow|message|accept|ignore|withdraw|endorse|apply|save|delete|remove|report|block|hide|mute|pay|buy|purchase|subscribe|upgrade|confirm|boost|edit|add|create|recommend|vote|sign|log ?out|join|enroll|book|reserve|download)\b/i;
 
 /**
- * The same actions in LinkedIn's Vietnamese UI. `\b` only knows ASCII letters, so word edges use
- * \p{L}. A verb after a number or a word such as "lượt", "người" or "xem" is a count or a read
- * ("12 bình luận", "Xem bình luận"), not an action.
+ * The same actions in LinkedIn's Vietnamese UI. A Vietnamese action label opens with its verb
+ * ("Thu hồi lời mời"), while a count, a noun or a read does not ("12 bình luận", "Xem bình luận").
+ * `\b` only knows ASCII letters, so word edges use \p{L}. "của" after the word makes it a noun.
  */
-const VI_WRITE_NAME_RE =
-  /(?<![\p{L}\p{N}])(?<!(?:\p{N}[+\s]*(?:k|n|tr)?|lượt|người|lời|xem|cả|các|đã|đang)\s)(?:gửi|đăng (?:bài|lại|tải|tin|ký|nhập|xuất)|xuất bản|bỏ thích|yêu thích|bình luận|trả lời|phản hồi|chia sẻ|kết nối|mời|theo dõi|nhắn tin|chấp nhận|từ chối|rút lại|xác nhận|ứng tuyển|nộp đơn|bỏ lưu|x(?:óa|oá)|gỡ|báo cáo|chặn|ẩn|thanh toán|mua|nâng cấp|chỉnh sửa|sửa|tạo|thêm vào|tham gia|bình chọn|tải xuống)(?!\p{L})/iu;
+const VI_OPENING_VERB_RE =
+  /^\P{L}*(?<!\p{N}\P{L}*)(?:gửi|xuất bản|yêu thích|bỏ|bình luận|trả lời|phản hồi|chia sẻ|kết nối|mời|(?:đang )?theo dõi|nhắn|chấp nhận|đồng ý|từ chối|rút|thu hồi|h(?:ủy|uỷ)|xác nhận|ứng tuyển|nộp|x(?:óa|oá)|gỡ|báo cáo|chặn|ẩn(?! danh)|tắt|bật|thanh toán|mua|nâng cấp|chỉnh sửa|sửa|tạo|thêm(?= \p{L})|tham gia|rời|bình chọn|tải (?:xuống|về|lên)|quảng bá|đặt|ngừng|viết)(?!\p{L})(?!\s+của(?!\p{L}))/iu;
 
-/** Verbs that are also Vietnamese names ("Hải Đăng", "Thích Nhất Hạnh") count only as the whole label. */
-const VI_WRITE_LABEL_RE = /^(?:đăng|thích|lưu)$/iu;
+/** Phrases that are never a count, so they also matter later in a label ("Bước 2 xác nhận"). */
+const VI_ANY_VERB_RE =
+  /(?<!\p{L})(?<!(?:người|đã|đang|bài|xem|lượt)\s)(?:gửi|xác nhận|thanh toán|nâng cấp|ứng tuyển|nộp đơn|x(?:óa|oá)|h(?:ủy|uỷ)|chấp nhận|từ chối|mua ngay|nhắn tin|báo cáo|chỉnh sửa|thu hồi|rút lại|tải (?:xuống|về|lên)|(?:bỏ|ngừng) (?:thích|lưu|theo dõi|chặn)|(?:thích|lưu) (?:bài|việc|tin|thay đổi)|đăng (?:k[ýí]|nhập|xuất|bài|tải|lại|tin|ngay))(?!\p{L})/iu;
+
+/** These verbs also open names ("Thích Nhất Hạnh", "Lưu Quang Vũ"), where a capitalised word follows. */
+const VI_VERB_OR_NAME_RE =
+  /^\P{L}*(?<!\p{N}\P{L}*)(?:[Đđ]ăng|[Tt]hích|[Ll]ưu|ĐĂNG|THÍCH|LƯU)(?!\p{L})(?!\s+\p{Lu}(?:\p{Ll}|\s|$))/u;
 
 function namesWriteAction(name: string): boolean {
   const composed = name.normalize('NFC');
-  return WRITE_NAME_RE.test(composed) || VI_WRITE_NAME_RE.test(composed) || VI_WRITE_LABEL_RE.test(composed);
+  return [WRITE_NAME_RE, VI_OPENING_VERB_RE, VI_ANY_VERB_RE, VI_VERB_OR_NAME_RE].some((re) => re.test(composed));
 }
 
 /** Clicks that only reveal, paginate or close content on the current page. */
