@@ -38,7 +38,7 @@ export function prefillVisibleComposer(
       prefilled: false,
       sent: false,
       length: 0,
-      reason: 'Prefill only runs on LinkedIn and local fixtures; draft saved in Copilot Approval Queue only.',
+      reason: 'Prefill only runs on LinkedIn and localhost; draft saved in Copilot Approval Queue only.',
     };
   }
 

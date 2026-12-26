@@ -4,10 +4,10 @@
 
 ### Fixed
 - Cache queries run with SQLite `query_only` on, so a query can never change the cache.
-- Copilot prefill only fills a composer on LinkedIn or a local fixture. On any other site the draft is queued and the page is left alone.
+- Copilot prefill only fills a composer on LinkedIn or localhost. On any other site the draft is queued and the page is left alone.
 - `browser_observe` and `linkedin_status` over MCP use the `tabId` they are given. `browser_act` without a full fence is rejected as stale.
 - A typing approval is bound to the exact text with SHA-256.
-- Links with Vietnamese write labels such as "Gửi" or "Theo dõi" need approval, like their English counterparts.
+- Links with common Vietnamese write labels such as "Gửi", "Thích bài viết" or "Hủy lời mời" need approval.
 
 ## 0.3.0 — 2026-11-16
 
