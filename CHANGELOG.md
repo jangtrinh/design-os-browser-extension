@@ -9,6 +9,7 @@
 - `browser_observe` and `linkedin_status` over MCP use the `tabId` they are given. `browser_act` without a full fence is rejected as stale.
 - An approval is bound to the element that was shown, and a typing approval to the exact text with SHA-256.
 - Links with common Vietnamese write labels such as "Gửi", "Thích bài viết" or "Hủy lời mời" need approval.
+- Evidence ids are checked: letters, digits, `-` and `_` only. Anything else is reported as `INVALID_EVIDENCE_ID`.
 
 ## 0.3.0 — 2026-11-16
 

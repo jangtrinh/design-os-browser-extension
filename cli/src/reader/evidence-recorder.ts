@@ -12,6 +12,9 @@ export function resolveEvidenceRoot(): string {
   );
 }
 
+/** An evidence id names one folder, so it holds only the characters `mintUlid` and site names use. */
+const EVIDENCE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
+
 export interface EvidenceManifest {
   evidence_id: string;
   created_at: string;
@@ -73,6 +76,7 @@ export function recordEvidenceBundle(params: {
   const now = params.now ?? new Date();
   const dateDir = formatIsoWithOffset(now).slice(0, 10);
   const evidenceId = params.envelope.evidence_id || mintUlid(`ev_${params.envelope.site}`, now.getTime());
+  if (!EVIDENCE_ID_RE.test(evidenceId)) throw new Error('INVALID_EVIDENCE_ID');
   const rootDir = resolveEvidenceRoot();
   mkdirSync(rootDir, { recursive: true, mode: 0o700 });
   chmodSync(rootDir, 0o700);
@@ -120,6 +124,7 @@ export function getEvidenceById(evidenceId: string): {
   hashesValid?: boolean;
   error?: string;
 } {
+  if (!EVIDENCE_ID_RE.test(evidenceId)) return { ok: false, evidence_id: evidenceId, error: 'INVALID_EVIDENCE_ID' };
   const root = resolveEvidenceRoot();
   if (!existsSync(root)) return { ok: false, evidence_id: evidenceId, error: 'EVIDENCE_NOT_FOUND' };
   for (const day of readdirSync(root).sort().reverse()) {
