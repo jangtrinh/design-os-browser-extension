@@ -1,5 +1,5 @@
 import { createInterface } from 'node:readline';
-import { PROTOCOL_VERSION } from '../../../shared/rpc-envelope.js';
+import { PROTOCOL_VERSION, type PageFence } from '../../../shared/rpc-envelope.js';
 import { readLinkedInComments } from '../commands/linkedin-comments.js';
 import { callBrokerReaderApi, callBrokerRpc, queryCacheWithFallback, type BrokerClientConfig } from '../daemon/client.js';
 
@@ -232,6 +232,26 @@ export const MCP_TOOLS: McpToolDef[] = [
   },
 ];
 
+/** Tools whose schema takes a tabId. The others work on the tab the extension picks. */
+const TAB_TARGET_TOOLS = new Set(['browser_observe', 'linkedin_status']);
+
+/**
+ * Turns the caller's tab and page fields into a fence. Reads only need the tab, so missing page
+ * fields stay blank. browser_act always gets a fence: a blank one is rejected as stale instead
+ * of the act running against whatever page is current.
+ */
+function fenceFromArgs(toolName: string, args: Record<string, unknown>): PageFence | undefined {
+  const complete = typeof args.pageId === 'string' && typeof args.epoch === 'number' && typeof args.leaseId === 'string';
+  const namesTab = TAB_TARGET_TOOLS.has(toolName) && typeof args.tabId === 'number';
+  if (!complete && !namesTab && toolName !== 'browser_act') return undefined;
+  return {
+    tabId: Number(args.tabId ?? 0),
+    pageId: typeof args.pageId === 'string' ? args.pageId : '',
+    epoch: typeof args.epoch === 'number' ? args.epoch : 0,
+    leaseId: typeof args.leaseId === 'string' ? args.leaseId : '',
+  };
+}
+
 export async function handleMcpJsonRpcMessage(
   msg: Record<string, unknown>,
   brokerCfg: BrokerClientConfig = {},
@@ -351,19 +371,9 @@ export async function handleMcpJsonRpcMessage(
       };
     }
 
-    const fence =
-      typeof args.pageId === 'string' && typeof args.epoch === 'number' && typeof args.leaseId === 'string'
-        ? {
-            tabId: Number(args.tabId ?? 0),
-            pageId: args.pageId,
-            epoch: args.epoch,
-            leaseId: args.leaseId,
-          }
-        : undefined;
-
     const rpcRes = await callBrokerRpc(rpcAction, args, {
       ...brokerCfg,
-      fence,
+      fence: fenceFromArgs(toolName, args),
     });
 
     return {
