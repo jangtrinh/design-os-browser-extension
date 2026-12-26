@@ -245,6 +245,7 @@ It is stored in the SQLite table `audit_log` and mirrored as JSONL (6.1). Rows a
 - Output: `manifest.json` (the envelope minus `data`, plus a hash of each file), `result.redacted.json`, and optionally `screenshot.png` of the visible tab. Screenshots of third-party content are taken only when the caller asks for them, and are never committed.
 - The pattern is PR #3's: raw JSON per call, a redaction step, screenshots only of non-personal pages, and a run log (here, the audit log).
 - Guard triggers always capture `json+screenshot`.
+- Without an image, the evidence carries the note `SCREENSHOT_MISSING` and `evidence_get` returns `screenshot_missing: true`. The answer carries the note too when the caller asked for a screenshot.
 
 ### 8.3 Redaction
 

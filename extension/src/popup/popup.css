@@ -265,6 +265,19 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+.act-text {
+  max-height: 160px;
+  padding: 8px 10px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  background-color: var(--bg-page);
+  border-radius: var(--radius-inner);
+}
+
+.act-more {
+  margin: 0;
+}
+
 .queue-actions {
   display: flex;
   gap: 8px;
@@ -300,7 +313,7 @@ input {
   caret-color: var(--accent-action);
 }
 
-input:focus-visible, button:focus-visible {
+input:focus-visible, button:focus-visible, .act-text:focus-visible {
   outline: 2px solid var(--accent-action);
   outline-offset: 2px;
 }

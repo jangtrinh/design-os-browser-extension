@@ -19,6 +19,11 @@ export interface ActApproval {
   createdAt: number;
 }
 
+/** What the popup shows: the approval plus the text itself, so a person can read what will be typed. */
+export interface PopupActApproval extends ActApproval {
+  value?: string;
+}
+
 /** Binds an approval to the exact text without storing it twice. JSON keeps lone surrogates distinct. */
 export function digestValue(value: string | undefined): string | undefined {
   if (value === undefined) return undefined;
@@ -33,11 +38,13 @@ export function digestValue(value: string | undefined): string | undefined {
  */
 export class ActApprovalStore {
   private readonly items = new Map<string, ActApproval>();
+  /** Kept apart from `items`, which agents can list. Dropped once a person has decided. */
+  private readonly texts = new Map<string, string>();
   private counter = 0;
 
   constructor(private readonly now: () => number = Date.now) {}
 
-  request(input: Omit<ActApproval, 'approvalId' | 'status' | 'createdAt'>): ActApproval {
+  request(input: Omit<ActApproval, 'approvalId' | 'status' | 'createdAt'>, text?: string): ActApproval {
     this.prune();
     this.counter += 1;
     const approval: ActApproval = {
@@ -47,12 +54,18 @@ export class ActApprovalStore {
       createdAt: this.now(),
     };
     this.items.set(approval.approvalId, approval);
+    if (text !== undefined) this.texts.set(approval.approvalId, text);
     return approval;
   }
 
   list(): ActApproval[] {
     this.prune();
     return [...this.items.values()].filter((a) => a.status === 'pending' || a.status === 'approved');
+  }
+
+  /** For the extension popup only. */
+  listForPopup(): PopupActApproval[] {
+    return this.list().map((a) => ({ ...a, value: this.texts.get(a.approvalId) }));
   }
 
   decide(approvalId: string, decision: 'approved' | 'rejected', origin: CallerOrigin): { ok: boolean; message: string } {
@@ -63,6 +76,7 @@ export class ActApprovalStore {
     const item = this.items.get(approvalId);
     if (!item || item.status !== 'pending') return { ok: false, message: 'No pending approval with that id.' };
     item.status = decision;
+    this.texts.delete(approvalId);
     return { ok: true, message: decision };
   }
 
@@ -86,7 +100,10 @@ export class ActApprovalStore {
   private prune(): void {
     const cutoff = this.now() - APPROVAL_TTL_MS;
     for (const [id, a] of this.items) {
-      if (a.createdAt < cutoff || a.status === 'used' || a.status === 'rejected') this.items.delete(id);
+      if (a.createdAt < cutoff || a.status === 'used' || a.status === 'rejected') {
+        this.items.delete(id);
+        this.texts.delete(id);
+      }
     }
   }
 }

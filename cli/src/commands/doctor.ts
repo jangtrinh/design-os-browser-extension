@@ -16,6 +16,9 @@ export interface DoctorReport {
   checks: DoctorCheck[];
 }
 
+export const RESTART_BROKER_FIX =
+  'Stop the old daemon and start it again from this build (`npm run build`, then `browser-agent daemon start`).';
+
 /** Probes the token with a harmless authenticated read; returns the HTTP status. */
 async function probeToken(baseUrl: string, token: string): Promise<number> {
   try {
@@ -105,7 +108,7 @@ export async function runDoctor(cfg: BrokerClientConfig = {}): Promise<DoctorRep
             id: 'protocol_version',
             ok: false,
             detail: `Daemon speaks ${brokerProtocol}, CLI speaks ${PROTOCOL_VERSION}.`,
-            fix: 'Stop the old daemon and start it again from this build (`npm run build`, then `browser-agent daemon start`).',
+            fix: RESTART_BROKER_FIX,
           },
     );
 

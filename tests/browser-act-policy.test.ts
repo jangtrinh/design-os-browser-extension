@@ -108,6 +108,29 @@ describe('act policy (pure)', () => {
     }
   });
 
+  it('treats a link that opens no page like a button', () => {
+    const at = (href: string, name = 'Mystery control', pageUrl = page) =>
+      evaluateActPolicy({ op: 'click_ref', target: t('link', name, { href }), pageUrl });
+
+    for (const [href, pageUrl] of [
+      ['https://www.linkedin.com/feed/#'],
+      ['https://www.linkedin.com/feed/#!'],
+      ['https://www.linkedin.com/feed/#0'],
+      ['https://www.linkedin.com/feed/'],
+      ['https://www.linkedin.com/feed/', 'https://www.linkedin.com/feed/#comments'],
+      ['https://www.linkedin.com/', 'https://www.linkedin.com'],
+      ['https://www.linkedin.com/base/#'],
+      ['#'],
+      ['javascript:void(0)'],
+    ]) {
+      expect(at(href, undefined, pageUrl), href).toMatchObject({ allowed: false, code: 'ACT_REQUIRES_HUMAN_APPROVAL' });
+    }
+    expect(at('https://www.linkedin.com/feed/#', 'Show more')).toMatchObject({ allowed: true, cls: 'read' });
+    expect(at('https://www.linkedin.com/feed/#', 'Next')).toMatchObject({ allowed: true, cls: 'read' });
+    expect(at('https://www.linkedin.com/feed/#comments')).toMatchObject({ allowed: true, cls: 'read' });
+    expect(at('https://www.linkedin.com/feed/?page=2')).toMatchObject({ allowed: true, cls: 'read' });
+  });
+
   it('rejects disallowed domains, off-allowlist links and unknown ops outright', () => {
     expect(evaluateActPolicy({ op: 'click_ref', target: t('button', 'Show more'), pageUrl: 'https://evil.example/' })).toMatchObject({ allowed: false, code: 'ACT_DOMAIN_NOT_ALLOWED', needsHuman: false });
     expect(evaluateActPolicy({ op: 'click_ref', target: t('link', 'Read more', { href: 'https://evil.example/x' }), pageUrl: page })).toMatchObject({ allowed: false, code: 'ACT_DOMAIN_NOT_ALLOWED' });
@@ -166,6 +189,16 @@ describe('browser.act through the engine', () => {
     expect((await engine.handleRpc(act({ op: 'fill_ref', value: 'hello', ref: 4, approvalId }), 'agent-rpc')).ok).toBe(false);
     expect((await engine.handleRpc(act({ op: 'fill_ref', value: 'hello', approvalId }), 'agent-rpc')).ok).toBe(true);
     expect(harness.dispatched).toEqual(['fill_ref']);
+  });
+
+  it('hands the text to the popup and only its length to the agent', async () => {
+    harness.target = { role: 'textbox', name: 'Note', tag: 'textarea', editable: true };
+    const engine = newEngine();
+    const blocked = await engine.handleRpc(act({ op: 'fill_ref', value: 'Thanks, see you Monday.' }), 'agent-rpc');
+    const listed = await engine.handleRpc({ id: 'l', action: 'browser.act.approvals', params: {} }, 'agent-rpc');
+    expect(engine.actApprovals.listForPopup()).toMatchObject([{ value: 'Thanks, see you Monday.', valueLength: 23 }]);
+    expect(listed.data).toMatchObject({ items: [{ valueLength: 23 }] });
+    expect(JSON.stringify([blocked, listed])).not.toContain('see you Monday');
   });
 
   it('an approval covers only the exact text, even against a text built to look the same to a short checksum', async () => {

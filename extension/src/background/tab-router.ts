@@ -2,8 +2,9 @@ import { PageEpochStore } from '../core/page-epoch-store.js';
 import { getRuntimeApi, queryTabs, updateTabUrl } from '../core/webext-polyfill.js';
 import type { WebExtTab } from '../core/webext-types.js';
 
+/** Tab 0 means the caller named none. A named tab that is gone gives null, never another tab. */
 export async function resolveTargetTab(preferredTabId?: number, targetUrl?: string): Promise<WebExtTab | null> {
-  if (typeof preferredTabId === 'number') {
+  if (preferredTabId !== undefined && preferredTabId !== 0) {
     const api = getRuntimeApi();
     const all = await queryTabs({});
     const exact = all.find((t: WebExtTab) => t.id === preferredTabId);
@@ -18,6 +19,7 @@ export async function resolveTargetTab(preferredTabId?: number, targetUrl?: stri
         // ignore missing tab
       }
     }
+    return null;
   }
 
   const allTabs = await queryTabs({});

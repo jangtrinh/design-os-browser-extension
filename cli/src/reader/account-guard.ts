@@ -146,9 +146,9 @@ export class AccountGuardManager {
       error_code: 'PAUSED_BY_GUARD',
     };
 
-    // Account guard triggers always capture json+screenshot when a screenshot is provided.
+    // A guard pause always calls for a screenshot; the recorder notes when there is none.
     recordEvidenceBundle({
-      mode: params.screenshotBase64 ? 'json+screenshot' : 'json',
+      mode: 'json+screenshot',
       envelope: stubEnvelope,
       screenshotBase64: params.screenshotBase64,
       now,

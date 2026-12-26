@@ -2,7 +2,8 @@ import { request } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { dispatchCli } from '../cli/src/commands/dispatch.js';
-import { isAllowedOrigin, redactToken, tokenMatches } from '../cli/src/daemon/request-guard.js';
+import { fetchBrokerHealth } from '../cli/src/daemon/client.js';
+import { isAllowedOrigin, redactToken, TOKEN_HEADER, tokenMatches } from '../cli/src/daemon/request-guard.js';
 import { startBrokerServer, type RunningBroker } from '../cli/src/daemon/ws-broker.js';
 
 const TOKEN = 'dos_test_token_0123456789abcdef0123';
@@ -115,6 +116,20 @@ describe('Broker /rpc and /cache/query authentication (pilot gap 5)', () => {
   it('keeps /health reachable for loopback clients without a token', async () => {
     const res = await fetch(`http://127.0.0.1:${broker.port}/health`);
     expect(res.status).toBe(200);
+  });
+
+  it('gives file paths in /health only to callers with the token', async () => {
+    const health = async (headers: Record<string, string>) =>
+      (await (await fetch(`http://127.0.0.1:${broker.port}/health`, { headers })).json()) as Record<string, unknown>;
+    for (const headers of [{}, { [TOKEN_HEADER]: 'wrong' }] as Record<string, string>[]) {
+      expect(await health(headers)).toMatchObject({ ok: true, extensionConnected: false });
+      expect(await health(headers)).not.toHaveProperty('dbPath');
+    }
+    expect(await health({ [TOKEN_HEADER]: TOKEN })).toMatchObject({ dbPath: ':memory:' });
+
+    vi.stubEnv('BROWSER_AGENT_PAIRING_TOKEN', TOKEN);
+    expect((await fetchBrokerHealth({ port: broker.port })).data).toMatchObject({ dbPath: ':memory:' });
+    vi.unstubAllEnvs();
   });
 });
 

@@ -217,7 +217,7 @@ export class ExtensionEngine {
         target,
         ...(value !== undefined ? { valueLength: value.length, valueDigest: digestValue(value) } : {}),
         reason: decision.message,
-      });
+      }, value);
     this.onHumanGateBlocked?.('BLOCKED_POLICY', decision.message, pageUrl);
     return {
       ...this.blockedResponse(req.id, 'BLOCKED_POLICY', decision.code, decision.message, fence),
@@ -294,7 +294,20 @@ export class ExtensionEngine {
     const requestedUrl = typeof req.params?.url === 'string' && req.params.url.startsWith('http')
       ? req.params.url
       : undefined;
-    const tab = await resolveTargetTab(req.fence?.tabId, requestedUrl);
+    const namedTabId = req.fence?.tabId;
+    const tab = await resolveTargetTab(namedTabId, requestedUrl);
+    if (!tab && namedTabId !== undefined && namedTabId !== 0) {
+      return {
+        id: req.id,
+        ok: false,
+        outcome: 'BLOCKED',
+        error: {
+          code: 'TARGET_TAB_NOT_FOUND',
+          message: `Tab ${namedTabId} is not open. Observe without a tab id to use the active tab, then use the tabId it returns.`,
+          retryable: false,
+        },
+      };
+    }
     if (!tab || typeof tab.id !== 'number') {
       return {
         id: req.id,
@@ -435,6 +448,15 @@ export class ExtensionEngine {
         humanGate: 'CLEAR',
         fence,
         data: { screenshotBase64 },
+        ...(screenshotBase64
+          ? {}
+          : {
+              error: {
+                code: 'SCREENSHOT_UNAVAILABLE',
+                message: 'The browser returned no image of this tab; the extension may not be allowed to capture it. Use browser.observe to read the page.',
+                retryable: false,
+              },
+            }),
       };
     }
 

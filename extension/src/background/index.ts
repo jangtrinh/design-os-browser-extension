@@ -112,7 +112,7 @@ api?.runtime?.onMessage?.addListener((rawMsg, _sender, sendResponse) => {
           humanGate: statusRes.humanGate ?? 'CLEAR',
           statusError: statusRes.error ?? null,
           queue: (queueRes.data as { items?: unknown[] } | undefined)?.items ?? [],
-          actApprovals: engine.actApprovals.list(),
+          actApprovals: engine.actApprovals.listForPopup(),
           accountGuards: syncedAccountGuards,
         });
         return;

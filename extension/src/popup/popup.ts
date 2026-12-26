@@ -1,7 +1,7 @@
 import type { CopilotQueueItem, LinkedInStatusReport } from '../../../shared/linkedin-schema.js';
 import type { EngineCapabilities } from '../../../shared/capability-tier.js';
 import type { HumanGateState } from '../../../shared/rpc-envelope.js';
-import type { ActApproval } from '../core/act-approvals.js';
+import type { PopupActApproval } from '../core/act-approvals.js';
 import { getRuntimeApi } from '../core/webext-polyfill.js';
 import { renderActApprovals } from './act-approvals-view.js';
 import { renderAccountGuards, type SyncedGuardItem } from './guard-view.js';
@@ -24,7 +24,7 @@ interface PopupStateResponse {
   humanGate?: HumanGateState;
   statusError?: { code?: string; message?: string } | null;
   queue?: CopilotQueueItem[];
-  actApprovals?: ActApproval[];
+  actApprovals?: PopupActApproval[];
   accountGuards?: SyncedGuardItem[];
 }
 

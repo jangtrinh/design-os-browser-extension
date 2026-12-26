@@ -9,6 +9,15 @@
 - `browser_observe` and `linkedin_status` over MCP use the `tabId` they are given. `browser_act` without a full fence is rejected as stale.
 - An approval is bound to the element that was shown, and a typing approval to the exact text with SHA-256.
 - Links with common Vietnamese write labels such as "Gửi", "Thích bài viết" or "Hủy lời mời" need approval.
+- Evidence ids are checked: letters, digits, `-` and `_` only. Anything else is reported as `INVALID_EVIDENCE_ID`.
+- A link that opens no page (`#` or an empty address) follows the rules for buttons. "Show more" and "Next" still run directly; other labels need approval.
+- When the tab an agent names is closed, it gets `TARGET_TAB_NOT_FOUND` instead of an answer from another tab.
+- The approval popup shows the whole text an agent wants to type, scrollable when long. Agents still see only its length.
+- Evidence that was asked for with a screenshot but has none says so: `SCREENSHOT_MISSING` in the notes and `screenshot_missing` from `evidence_get`.
+- The CLI refuses unknown flags, stray words, bad numbers and `--params` that is not a JSON object, and says what to change.
+- `daemon start` reports `BROKER_VERSION_MISMATCH` when a broker of another version is already running.
+- `/health` gives the cache path only to callers with the pairing token.
+- `allowed_hosts` in a read can only narrow the hosts an adapter allows.
 
 ## 0.3.0 — 2026-11-16
 
