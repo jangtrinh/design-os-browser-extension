@@ -27,7 +27,7 @@ describe('ARIA readers on live-pilot snapshots (LinkedIn SDUI)', () => {
     const p = readProfile(nodes, url);
     expect(p.publicIdentifier).toBe('jangtrinh');
     expect(p.fullName).toBe('Jang Trinh');
-    expect(p.headline).toMatch(/^Principal Product Engineer @ VinSmart Future/);
+    expect(p.headline).toMatch(/^Principal Product Engineer @ an enterprise client/);
     expect(p.followersCount).toBe(8741);
     expect(p.connectionsText).toBe('500+ connections');
     expect(p.missingRequired).toBeUndefined();
